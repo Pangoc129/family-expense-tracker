@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, Check, Delete, Trash2, X } from 'lucide-react';
-import { QUICK_NOTE_SUGGESTIONS } from '../constants/categories.ts';
+import { Calendar, Check, Delete, Plus, Trash2, X } from 'lucide-react';
 import type { Category, Expense, PayerId } from '../types.ts';
 import { evaluateAmountExpression, formatHKD, toLocalDateStr } from '../utils/format.ts';
 
@@ -8,6 +7,7 @@ interface QuickAddModalProps {
   isOpen: boolean;
   editingExpense: Expense | null;
   categories: Category[];
+  noteTags: Record<string, string[]>;
   meName: string;
   partnerName: string;
   defaultPayer: PayerId;
@@ -21,18 +21,23 @@ interface QuickAddModalProps {
     note: string;
   }) => void;
   onDelete?: (id: string) => void;
+  onAddNoteTag: (categoryId: string, tag: string) => void;
+  onRemoveNoteTag: (categoryId: string, tag: string) => void;
 }
 
 export const QuickAddModal: React.FC<QuickAddModalProps> = ({
   isOpen,
   editingExpense,
   categories,
+  noteTags,
   meName,
   partnerName,
   defaultPayer,
   onClose,
   onSave,
   onDelete,
+  onAddNoteTag,
+  onRemoveNoteTag,
 }) => {
   const visibleCategories = categories.filter((c) => !c.hidden);
 
@@ -43,11 +48,17 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
   const [note, setNote] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [addingTag, setAddingTag] = useState(false);
+  const [newTagText, setNewTagText] = useState('');
+  const [editingTags, setEditingTags] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setErrorMsg('');
     setConfirmDelete(false);
+    setAddingTag(false);
+    setNewTagText('');
+    setEditingTags(false);
     if (editingExpense) {
       setExpr(String(editingExpense.amount));
       setPayer(editingExpense.payer);
@@ -127,7 +138,19 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
     });
   };
 
-  const suggestions = QUICK_NOTE_SUGGESTIONS[category] || [];
+  const suggestions = noteTags[category] || [];
+  const trimmedNote = note.trim();
+  const canSaveTypedAsTag =
+    trimmedNote.length > 0 && !suggestions.includes(trimmedNote);
+
+  const handleConfirmNewTag = () => {
+    const clean = newTagText.trim();
+    if (!clean) return;
+    onAddNoteTag(category, clean);
+    setNote(clean);
+    setNewTagText('');
+    setAddingTag(false);
+  };
 
   return (
     <div
@@ -303,20 +326,109 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
               className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-white text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
             />
 
-            {suggestions.length > 0 && (
+            <div className="space-y-1.5">
               <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
                 {suggestions.map((tag) => (
                   <button
                     key={tag}
                     type="button"
-                    onClick={() => setNote(tag)}
-                    className="shrink-0 px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200 text-xs text-stone-600 transition-colors"
+                    onClick={() => {
+                      if (editingTags) {
+                        onRemoveNoteTag(category, tag);
+                      } else {
+                        setNote(tag);
+                      }
+                    }}
+                    className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs transition-colors ${
+                      editingTags
+                        ? 'bg-red-50 text-red-600 border border-red-200'
+                        : note === tag
+                          ? 'bg-teal-700 text-white font-semibold'
+                          : 'bg-stone-100 hover:bg-stone-200 text-stone-600'
+                    }`}
                   >
-                    {tag}
+                    <span>{tag}</span>
+                    {editingTags && <X className="w-3 h-3" />}
                   </button>
                 ))}
+
+                {canSaveTypedAsTag && !editingTags && (
+                  <button
+                    type="button"
+                    onClick={() => onAddNoteTag(category, trimmedNote)}
+                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-xs font-semibold hover:bg-teal-100 transition-colors"
+                  >
+                    <Plus className="w-3 h-3" />
+                    加「{trimmedNote}」做標籤
+                  </button>
+                )}
+
+                {!editingTags && (
+                  <button
+                    type="button"
+                    onClick={() => setAddingTag((v) => !v)}
+                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-dashed border-stone-300 text-stone-500 hover:text-stone-800 hover:border-stone-400 text-xs transition-colors"
+                  >
+                    <Plus className="w-3 h-3" />
+                    加標籤
+                  </button>
+                )}
+
+                {suggestions.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingTags((v) => !v);
+                      setAddingTag(false);
+                    }}
+                    className={`shrink-0 px-2 py-1 rounded-full text-[11px] font-medium transition-colors ${
+                      editingTags
+                        ? 'bg-stone-900 text-white'
+                        : 'text-stone-400 hover:text-stone-600'
+                    }`}
+                  >
+                    {editingTags ? '完成' : '編輯'}
+                  </button>
+                )}
               </div>
-            )}
+
+              {addingTag && (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={newTagText}
+                    onChange={(e) => setNewTagText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleConfirmNewTag();
+                      }
+                    }}
+                    placeholder="輸入新備註標籤（例如：譚仔、Donki）"
+                    autoFocus
+                    className="flex-1 px-3 py-1.5 rounded-lg border border-teal-300 bg-teal-50/40 text-xs text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-teal-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleConfirmNewTag}
+                    className="px-3 py-1.5 rounded-lg bg-teal-700 text-white text-xs font-bold"
+                  >
+                    加入
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddingTag(false);
+                      setNewTagText('');
+                    }}
+                    className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700"
+                    aria-label="取消新增標籤"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

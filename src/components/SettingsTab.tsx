@@ -13,6 +13,7 @@ import {
   Trash2,
   Upload,
   Users,
+  X,
 } from 'lucide-react';
 import { CODE_GS_TEMPLATE } from '../constants/appsScriptTemplate.ts';
 import { CUSTOM_COLOR_PRESETS } from '../constants/categories.ts';
@@ -61,6 +62,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   // New custom category state
   const [newCatEmoji, setNewCatEmoji] = useState('☕');
   const [newCatName, setNewCatName] = useState('');
+
+  // Custom note tags management state
+  const [selectedTagCatId, setSelectedTagCatId] = useState(
+    settings.categories[0]?.id || 'food'
+  );
+  const [newSettingTag, setNewSettingTag] = useState('');
 
   const isSheetConnected = Boolean(settings.sheetWebAppUrl.trim());
 
@@ -144,6 +151,42 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       c.id === catId ? { ...c, hidden: !c.hidden } : c
     );
     onUpdateSettings({ categories: updated }, true);
+  };
+
+  const activeTagList = settings.noteTags[selectedTagCatId] || [];
+
+  const handleAddSettingTag = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newSettingTag.trim();
+    if (!clean) return;
+    const current = settings.noteTags[selectedTagCatId] || [];
+    if (current.includes(clean)) {
+      setNewSettingTag('');
+      return;
+    }
+    onUpdateSettings(
+      {
+        noteTags: {
+          ...settings.noteTags,
+          [selectedTagCatId]: [...current, clean],
+        },
+      },
+      true
+    );
+    setNewSettingTag('');
+  };
+
+  const handleRemoveSettingTag = (tagToRemove: string) => {
+    const current = settings.noteTags[selectedTagCatId] || [];
+    onUpdateSettings(
+      {
+        noteTags: {
+          ...settings.noteTags,
+          [selectedTagCatId]: current.filter((t) => t !== tagToRemove),
+        },
+      },
+      true
+    );
   };
 
   const handleExportAllCsv = () => {
@@ -470,6 +513,78 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             type="submit"
             className="p-2 rounded-xl bg-teal-700 text-white hover:bg-teal-800"
             aria-label="新增分類"
+          >
+            <Plus className="w-4 h-4" />
+          </button>
+        </form>
+      </section>
+
+      {/* Custom Note Tags Management */}
+      <section className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-2xs space-y-3">
+        <div>
+          <h2 className="text-sm font-bold text-stone-900">常用備註標籤管理</h2>
+          <p className="text-[11px] text-stone-400 mt-0.5">
+            揀一個分類，自訂記賬時撳一下就填入嘅常用備註標籤
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          {settings.categories
+            .filter((c) => !c.hidden)
+            .map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedTagCatId(cat.id)}
+                className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                  selectedTagCatId === cat.id
+                    ? 'bg-teal-700 text-white border-teal-700'
+                    : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
+                }`}
+              >
+                <span>{cat.emoji}</span>
+                <span>{cat.name}</span>
+              </button>
+            ))}
+        </div>
+
+        <div className="flex flex-wrap gap-1.5 min-h-[28px]">
+          {activeTagList.length === 0 ? (
+            <span className="text-xs text-stone-400">
+              呢個分類暫時未有常用標籤，下面可以新增
+            </span>
+          ) : (
+            activeTagList.map((tag) => (
+              <span
+                key={tag}
+                className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full bg-stone-100 text-xs text-stone-700"
+              >
+                <span>{tag}</span>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveSettingTag(tag)}
+                  className="p-0.5 rounded-full text-stone-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                  aria-label={`刪除 ${tag}`}
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))
+          )}
+        </div>
+
+        <form onSubmit={handleAddSettingTag} className="flex items-center gap-2 pt-1">
+          <input
+            type="text"
+            value={newSettingTag}
+            onChange={(e) => setNewSettingTag(e.target.value)}
+            placeholder="新增常用備註（例如：譚仔、Donki）"
+            className="flex-1 px-3 py-2 rounded-xl border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-teal-600"
+          />
+          <button
+            type="submit"
+            className="p-2 rounded-xl bg-teal-700 text-white hover:bg-teal-800"
+            aria-label="新增備註標籤"
           >
             <Plus className="w-4 h-4" />
           </button>

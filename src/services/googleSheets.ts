@@ -8,6 +8,7 @@ interface SheetResponse {
     meName?: string;
     partnerName?: string;
     categories?: Category[];
+    noteTags?: Record<string, string[]>;
   };
   sheetName?: string;
   expenseCount?: number;
@@ -120,7 +121,12 @@ export async function importAllToSheet(url: string, pin: string, expenses: Expen
 export async function saveSettingsToSheet(
   url: string,
   pin: string,
-  settings: { meName: string; partnerName: string; categories: Category[] }
+  settings: {
+    meName: string;
+    partnerName: string;
+    categories: Category[];
+    noteTags: Record<string, string[]>;
+  }
 ) {
   return postRequest(url, { action: 'saveSettings', pin, settings });
 }

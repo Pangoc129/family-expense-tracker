@@ -1,10 +1,21 @@
-import { DEFAULT_CATEGORIES } from '../constants/categories.ts';
+import {
+  DEFAULT_CATEGORIES,
+  QUICK_NOTE_SUGGESTIONS,
+} from '../constants/categories.ts';
 import type { AppSettings, Expense, PendingOperation } from '../types.ts';
 import { generateDemoExpenses } from '../utils/demoData.ts';
 
 const EXPENSES_KEY = 'family_expense_items_v1';
 const SETTINGS_KEY = 'family_expense_settings_v1';
 const PENDING_OPS_KEY = 'family_expense_pending_ops_v1';
+
+export function cloneDefaultNoteTags(): Record<string, string[]> {
+  const result: Record<string, string[]> = {};
+  for (const [k, list] of Object.entries(QUICK_NOTE_SUGGESTIONS)) {
+    result[k] = [...list];
+  }
+  return result;
+}
 
 export function getDefaultSettings(): AppSettings {
   return {
@@ -14,6 +25,7 @@ export function getDefaultSettings(): AppSettings {
     sheetWebAppUrl: '',
     sheetPin: '',
     categories: DEFAULT_CATEGORIES,
+    noteTags: cloneDefaultNoteTags(),
     demoLoaded: true,
   };
 }
@@ -37,6 +49,12 @@ export function loadInitialData(): {
     }
 
     const parsedSettings = rawSettings ? JSON.parse(rawSettings) : {};
+    const defaultTags = cloneDefaultNoteTags();
+    const mergedTags =
+      parsedSettings?.noteTags && typeof parsedSettings.noteTags === 'object'
+        ? { ...defaultTags, ...parsedSettings.noteTags }
+        : defaultTags;
+
     const settings: AppSettings = {
       ...getDefaultSettings(),
       ...parsedSettings,
@@ -44,6 +62,7 @@ export function loadInitialData(): {
         Array.isArray(parsedSettings?.categories) && parsedSettings.categories.length > 0
           ? parsedSettings.categories
           : DEFAULT_CATEGORIES,
+      noteTags: mergedTags,
     };
 
     const expenses: Expense[] = rawExpenses ? JSON.parse(rawExpenses) : [];

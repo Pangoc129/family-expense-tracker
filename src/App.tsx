@@ -112,6 +112,10 @@ export function App() {
               data.settings.categories.length > 0
                 ? data.settings.categories
                 : prev.categories,
+            noteTags:
+              data.settings?.noteTags && typeof data.settings.noteTags === 'object'
+                ? { ...prev.noteTags, ...data.settings.noteTags }
+                : prev.noteTags,
           }));
         }
         setSyncState('synced');
@@ -252,6 +256,7 @@ export function App() {
           meName: next.meName,
           partnerName: next.partnerName,
           categories: next.categories,
+          noteTags: next.noteTags,
         });
         showToast('設定已同步到 Google Sheet');
       } catch {
@@ -260,6 +265,28 @@ export function App() {
     } else if (syncRemote) {
       showToast('設定已儲存');
     }
+  };
+
+  const handleAddNoteTag = (categoryId: string, tag: string) => {
+    const clean = tag.trim();
+    if (!clean) return;
+    const current = settings.noteTags[categoryId] || [];
+    if (current.includes(clean)) return;
+    const nextTags = {
+      ...settings.noteTags,
+      [categoryId]: [...current, clean],
+    };
+    handleUpdateSettings({ noteTags: nextTags }, true);
+    showToast(`已新增標籤「${clean}」`);
+  };
+
+  const handleRemoveNoteTag = (categoryId: string, tag: string) => {
+    const current = settings.noteTags[categoryId] || [];
+    const nextTags = {
+      ...settings.noteTags,
+      [categoryId]: current.filter((t) => t !== tag),
+    };
+    handleUpdateSettings({ noteTags: nextTags }, true);
   };
 
   const handleTestAndConnectSheet = async (url: string, pin: string) => {
@@ -293,6 +320,10 @@ export function App() {
               remote.settings.categories.length > 0
                 ? remote.settings.categories
                 : prev.categories,
+            noteTags:
+              remote.settings?.noteTags && typeof remote.settings.noteTags === 'object'
+                ? { ...prev.noteTags, ...remote.settings.noteTags }
+                : prev.noteTags,
           }));
         }
         showToast(`已連接「${ping.sheetName}」，讀取 ${remoteExpenses.length} 筆記錄！`);
@@ -306,6 +337,7 @@ export function App() {
           meName: nextSettings.meName,
           partnerName: nextSettings.partnerName,
           categories: nextSettings.categories,
+          noteTags: nextSettings.noteTags,
         });
         showToast(`已成功連接「${ping.sheetName}」！`);
       }
@@ -562,6 +594,7 @@ export function App() {
         isOpen={modalOpen}
         editingExpense={editingExpense}
         categories={settings.categories}
+        noteTags={settings.noteTags}
         meName={settings.meName}
         partnerName={settings.partnerName}
         defaultPayer={settings.activeUser}
@@ -571,6 +604,8 @@ export function App() {
         }}
         onSave={handleSaveExpense}
         onDelete={handleDeleteExpense}
+        onAddNoteTag={handleAddNoteTag}
+        onRemoveNoteTag={handleRemoveNoteTag}
       />
     </div>
   );

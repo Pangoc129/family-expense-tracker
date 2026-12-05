@@ -28,6 +28,7 @@ export interface AppSettings {
   sheetWebAppUrl: string;
   sheetPin: string;
   categories: Category[];
+  noteTags: Record<string, string[]>;
   demoLoaded?: boolean;
 }
 

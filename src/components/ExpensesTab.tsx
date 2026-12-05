@@ -86,6 +86,34 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
     [filteredExpenses]
   );
 
+  const hasActiveFilter =
+    categoryFilter !== 'all' ||
+    payerFilter !== 'all' ||
+    searchQuery.trim().length > 0;
+
+  const filteredSummary = useMemo(() => {
+    let total = 0;
+    let meTotal = 0;
+    let partnerTotal = 0;
+    for (const exp of filteredExpenses) {
+      total += exp.amount;
+      if (exp.payer === 'me') meTotal += exp.amount;
+      else partnerTotal += exp.amount;
+    }
+    const roundedTotal = Math.round(total * 100) / 100;
+    const sharePct = summary.total > 0 ? (roundedTotal / summary.total) * 100 : 0;
+    return {
+      total: roundedTotal,
+      meTotal: Math.round(meTotal * 100) / 100,
+      partnerTotal: Math.round(partnerTotal * 100) / 100,
+      count: filteredExpenses.length,
+      sharePct,
+    };
+  }, [filteredExpenses, summary.total]);
+
+  const activeCategory =
+    categoryFilter !== 'all' ? catMap.get(categoryFilter) : undefined;
+
   const mePct = summary.total > 0 ? Math.round((summary.meTotal / summary.total) * 100) : 50;
   const partnerPct = summary.total > 0 ? 100 - mePct : 50;
 
@@ -286,6 +314,65 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
             ))}
         </div>
       </div>
+
+      {/* Filtered / Category Subtotal Card */}
+      {hasActiveFilter && (
+        <div className="bg-teal-50/90 border border-teal-200/90 rounded-2xl px-4 py-3 shadow-2xs">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-xs font-bold text-teal-950">
+                  {activeCategory
+                    ? `${activeCategory.emoji} ${activeCategory.name}`
+                    : '篩選結果'}
+                  {payerFilter !== 'all'
+                    ? ` · ${payerFilter === 'me' ? meName : partnerName}`
+                    : ''}
+                  {' 小計'}
+                </span>
+                <span className="text-[11px] font-medium text-teal-700/90 tabular-nums">
+                  ({filteredSummary.count} 筆
+                  {summary.total > 0
+                    ? ` · 佔今月 ${filteredSummary.sharePct.toFixed(1)}%`
+                    : ''}
+                  )
+                </span>
+              </div>
+
+              {payerFilter === 'all' && filteredSummary.total > 0 && (
+                <div className="flex items-center gap-2.5 mt-1 text-[11px] text-teal-800/80 tabular-nums">
+                  <span>
+                    {meName} {formatHKD(filteredSummary.meTotal)}
+                  </span>
+                  <span className="text-teal-300">·</span>
+                  <span>
+                    {partnerName} {formatHKD(filteredSummary.partnerTotal)}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-lg font-extrabold text-teal-900 tabular-nums">
+                {formatHKD(filteredSummary.total)}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setCategoryFilter('all');
+                  setPayerFilter('all');
+                  setSearchQuery('');
+                }}
+                className="p-1 rounded-full text-teal-700/70 hover:text-teal-900 hover:bg-teal-100 transition-colors"
+                aria-label="清除篩選"
+                title="清除篩選"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Daily Expense List */}
       {dailyGroups.length === 0 ? (
